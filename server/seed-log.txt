@@ -1,0 +1,44 @@
+Seeding Database...
+prisma:error 
+Invalid `prisma.user.create()` invocation in
+/Users/shrey/Downloads/campus-connect-india-main/server/seed-demo.ts:24:44
+
+  21 const password = await bcrypt.hash('Password@123', 10);
+  22 
+  23 // 1. College 1
+→ 24 const college1User = await prisma.user.create(
+The column `(not available)` does not exist in the current database.
+PrismaClientKnownRequestError: 
+Invalid `prisma.user.create()` invocation in
+/Users/shrey/Downloads/campus-connect-india-main/server/seed-demo.ts:24:44
+
+  21 const password = await bcrypt.hash('Password@123', 10);
+  22 
+  23 // 1. College 1
+→ 24 const college1User = await prisma.user.create(
+The column `(not available)` does not exist in the current database.
+    at Vr.handleRequestError (/Users/shrey/Downloads/campus-connect-india-main/server/node_modules/@prisma/client/src/runtime/RequestHandler.ts:228:13)
+    at Vr.handleAndLogRequestError (/Users/shrey/Downloads/campus-connect-india-main/server/node_modules/@prisma/client/src/runtime/RequestHandler.ts:174:12)
+    at Vr.request (/Users/shrey/Downloads/campus-connect-india-main/server/node_modules/@prisma/client/src/runtime/RequestHandler.ts:143:12)
+    at processTicksAndRejections (node:internal/process/task_queues:95:5)
+    at async a (/Users/shrey/Downloads/campus-connect-india-main/server/node_modules/@prisma/client/src/runtime/getPrismaClient.ts:805:24)
+    at async main (/Users/shrey/Downloads/campus-connect-india-main/server/seed-demo.ts:24:26) {
+  code: 'P2022',
+  meta: {
+    modelName: 'User',
+    driverAdapterError: DriverAdapterError: ColumnNotFound
+        at PgTransaction.onError (/Users/shrey/Downloads/campus-connect-india-main/server/node_modules/@prisma/adapter-pg/dist/index.js:687:11)
+        at PgTransaction.performIO (/Users/shrey/Downloads/campus-connect-india-main/server/node_modules/@prisma/adapter-pg/dist/index.js:682:12)
+        at processTicksAndRejections (node:internal/process/task_queues:95:5)
+        at async PgTransaction.queryRaw (/Users/shrey/Downloads/campus-connect-india-main/server/node_modules/@prisma/adapter-pg/dist/index.js:602:30)
+        at async e.interpretNode (/Users/shrey/Downloads/campus-connect-india-main/server/node_modules/@prisma/client-engine-runtime/src/interpreter/query-interpreter.ts:182:26)
+        at async e.interpretNode (/Users/shrey/Downloads/campus-connect-india-main/server/node_modules/@prisma/client-engine-runtime/src/interpreter/query-interpreter.ts:209:41)
+        at async e.interpretNode (/Users/shrey/Downloads/campus-connect-india-main/server/node_modules/@prisma/client-engine-runtime/src/interpreter/query-interpreter.ts:124:29)
+        at async e.interpretNode (/Users/shrey/Downloads/campus-connect-india-main/server/node_modules/@prisma/client-engine-runtime/src/interpreter/query-interpreter.ts:112:20)
+        at async e.interpretNode (/Users/shrey/Downloads/campus-connect-india-main/server/node_modules/@prisma/client-engine-runtime/src/interpreter/query-interpreter.ts:268:41)
+        at async e.interpretNode (/Users/shrey/Downloads/campus-connect-india-main/server/node_modules/@prisma/client-engine-runtime/src/interpreter/query-interpreter.ts:258:25) {
+      cause: [Object]
+    }
+  },
+  clientVersion: '7.3.0'
+}

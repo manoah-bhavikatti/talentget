@@ -1,0 +1,124 @@
+import { useState } from "react";
+import { motion } from "framer-motion";
+import { Link } from "react-router-dom";
+import { Mail, ArrowLeft, GraduationCap, CheckCircle } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { useToast } from "@/hooks/use-toast";
+import api from "@/lib/api";
+
+const ForgotPassword = () => {
+    const { toast } = useToast();
+    const [email, setEmail] = useState("");
+    const [isLoading, setIsLoading] = useState(false);
+    const [isSubmitted, setIsSubmitted] = useState(false);
+    const [error, setError] = useState("");
+
+    const handleSubmit = async (e: React.FormEvent) => {
+        e.preventDefault();
+        setIsLoading(true);
+        setError("");
+
+        try {
+            const response: any = await api.post("/auth/forgot-password", { email });
+
+            if (response.success) {
+                setIsSubmitted(true);
+                toast({
+                    title: "Email Sent!",
+                    description: "Check your inbox for password reset instructions.",
+                });
+            }
+        } catch (err: any) {
+            setError(err.response?.data?.message || "Failed to send reset link.");
+            toast({
+                variant: "destructive",
+                title: "Error",
+                description: err.response?.data?.message || "Failed to send reset link.",
+            });
+        } finally {
+            setIsLoading(false);
+        }
+    };
+
+    return (
+        <div className="min-h-screen flex items-center justify-center bg-background p-4">
+            <motion.div
+                initial={{ opacity: 0, y: 30 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.6 }}
+                className="w-full max-w-md"
+            >
+                <div className="bg-card border border-border rounded-2xl p-8 shadow-glow">
+                    <Link to="/" className="flex items-center gap-2 justify-center mb-8">
+                        <GraduationCap className="w-8 h-8 text-primary" />
+                        <span className="text-2xl font-bold font-display">Campus Connect</span>
+                    </Link>
+
+                    {!isSubmitted ? (
+                        <>
+                            <h2 className="text-2xl font-bold font-display text-center mb-2">
+                                Forgot Password?
+                            </h2>
+                            <p className="text-muted-foreground text-center mb-8">
+                                No worries! Enter your email and we'll send you reset instructions.
+                            </p>
+
+                            <form onSubmit={handleSubmit} className="space-y-5">
+                                <div className="space-y-2">
+                                    <Label htmlFor="email">Email Address</Label>
+                                    <div className="relative">
+                                        <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground" />
+                                        <Input
+                                            id="email"
+                                            type="email"
+                                            placeholder="you@example.com"
+                                            className="pl-10"
+                                            value={email}
+                                            onChange={(e) => setEmail(e.target.value)}
+                                            required
+                                        />
+                                    </div>
+                                </div>
+
+                                <Button type="submit" className="w-full" size="lg" disabled={isLoading}>
+                                    {isLoading ? "Sending..." : "Send Reset Link"}
+                                </Button>
+                            </form>
+                        </>
+                    ) : (
+                        <div className="text-center">
+                            <div className="w-16 h-16 rounded-full bg-accent/20 flex items-center justify-center mx-auto mb-4">
+                                <CheckCircle className="w-8 h-8 text-accent" />
+                            </div>
+                            <h2 className="text-2xl font-bold font-display mb-2">Check Your Email</h2>
+                            <p className="text-muted-foreground mb-6">
+                                We've sent password reset instructions to <strong>{email}</strong>
+                            </p>
+                            <p className="text-sm text-muted-foreground mb-4">
+                                Didn't receive the email? Check spam or{" "}
+                                <button
+                                    onClick={() => setIsSubmitted(false)}
+                                    className="text-primary hover:underline"
+                                >
+                                    try again
+                                </button>
+                            </p>
+                        </div>
+                    )}
+
+                    <Link
+                        to="/login"
+                        className="flex items-center justify-center gap-2 text-sm text-muted-foreground hover:text-foreground mt-6"
+                    >
+                        <ArrowLeft className="w-4 h-4" />
+                        Back to Sign In
+                    </Link>
+                </div>
+            </motion.div>
+        </div>
+    );
+};
+
+export default ForgotPassword;

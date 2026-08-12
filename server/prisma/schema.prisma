@@ -1,0 +1,944 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// Enums
+enum UserRole {
+  STUDENT
+  COLLEGE
+  COMPANY
+  ALUMNI
+  ADMIN
+}
+
+enum ApplicationStatus {
+  APPLIED
+  SHORTLISTED
+  INTERVIEW_SCHEDULED
+  INTERVIEWED
+  SELECTED
+  REJECTED
+  WITHDRAWN
+}
+
+enum DriveStatus {
+  DRAFT
+  UPCOMING
+  ONGOING
+  COMPLETED
+  CANCELLED
+}
+
+enum DriveMode {
+  ONLINE
+  OFFLINE
+  HYBRID
+}
+
+enum JobType {
+  FULL_TIME
+  INTERNSHIP
+  CONTRACT
+}
+
+enum NotificationType {
+  INFO
+  SUCCESS
+  WARNING
+  ERROR
+}
+
+// User Model - Base for all users
+model User {
+  id            String    @id @default(cuid())
+  email         String    @unique
+  password      String
+  name          String
+  phone         String?
+  avatar        String?
+  role          UserRole
+  isActive      Boolean   @default(true)
+  isVerified    Boolean   @default(false)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  // Password Reset
+  resetPasswordToken   String?
+  resetPasswordExpires DateTime?
+
+  // Relations
+  student       Student?
+  college       College?
+  company       Company?
+  alumni        Alumni?
+  notifications Notification[]
+  payments      Payment[]
+  disputes      Dispute[]
+  sentMessages     Message[] @relation("SentMessages")
+  receivedMessages Message[] @relation("ReceivedMessages")
+  groupMessages    GroupMessage[]
+  pushSubscriptions PushSubscription[]
+
+  // Performance indexes for 10,000+ concurrent users
+  @@index([email])
+  @@index([role, isActive])
+  @@index([role, isVerified])
+  @@map("users")
+}
+
+// Student Profile
+model Student {
+  id              String    @id @default(cuid())
+  userId          String    @unique
+  user            User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  // Academic Info
+  collegeId       String
+  college         College   @relation(fields: [collegeId], references: [id])
+  rollNumber      String
+  department      String
+  year            Int
+  cgpa            Float
+  tenthPercent    Float?
+  twelfthPercent  Float?
+  backlogs        Int       @default(0)
+  
+  // Personal Info
+  dateOfBirth     DateTime?
+  gender          String?
+  address         String?
+  city            String?
+  state           String?
+  pincode         String?
+  about           String? @db.Text
+  
+  // Professional Info
+  skills          String[]
+  resumeUrl       String?
+  linkedinUrl     String?
+  githubUrl       String?
+  portfolioUrl    String?
+  
+  // Coding Stats (LeetCode + GitHub + New)
+  leetcodeUsername      String?
+  githubUsername        String?
+  codeforcesUsername    String?
+  codechefUsername      String?
+  hackerrankUsername    String?
+
+  leetcodeSolved        Int       @default(0)
+  leetcodeEasy          Int       @default(0)
+  leetcodeMedium        Int       @default(0)
+  leetcodeHard          Int       @default(0)
+  githubRepos           Int       @default(0)
+  
+  codeforcesRating      Int       @default(0)
+  codeforcesContests    Int       @default(0)
+  codechefStars         Int       @default(0)
+  hackerrankBadges      Int       @default(0)
+  hackerrankCertificates Int      @default(0)
+
+  readinessScore        Int       @default(0)
+  codingStatsUpdatedAt  DateTime?
+
+  // Placement Status
+  isPlaced        Boolean   @default(false)
+  placedCompany   String?
+  placedPackage   Float?
+  
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  // Relations
+  applications    Application[]
+  externalApplications ExternalApplication[]
+  studentSkills   StudentSkill[]
+  certifications  Certification[]
+  documents       Document[]
+  policyOverrides StudentPolicyOverride[]
+  attendanceRecords Attendance[]
+  offerLetters    OfferLetter[]
+
+  // Performance indexes for 10,000+ concurrent users
+  @@index([collegeId])
+  @@index([collegeId, isPlaced])
+  @@index([collegeId, department])
+  @@index([collegeId, year])
+  @@index([collegeId, isPlaced, cgpa])
+  @@index([cgpa])
+  @@index([isPlaced])
+  @@map("students")
+}
+
+// Document Type Enum
+enum DocumentType {
+  RESUME
+  MARKSHEET_10TH
+  MARKSHEET_12TH
+  DEGREE_CERTIFICATE
+  ID_PROOF
+  RECOMMENDATION_LETTER
+  PORTFOLIO
+  OTHER
+}
+
+// Skill Proficiency Enum
+enum SkillLevel {
+  BEGINNER
+  INTERMEDIATE
+  ADVANCED
+  EXPERT
+}
+
+// Student Skill Model
+model StudentSkill {
+  id              String     @id @default(cuid())
+  studentId       String
+  student         Student    @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  
+  name            String
+  level           SkillLevel @default(INTERMEDIATE)
+  yearsOfExp      Float?
+  isEndorsed      Boolean    @default(false)
+  endorsedBy      String?    // College TPO can endorse
+  
+  createdAt       DateTime   @default(now())
+  updatedAt       DateTime   @updatedAt
+
+  @@unique([studentId, name])
+  @@index([studentId])
+  @@map("student_skills")
+}
+
+// Certification Model
+model Certification {
+  id              String    @id @default(cuid())
+  studentId       String
+  student         Student   @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  
+  title           String
+  issuingOrg      String    // "Coursera", "Google", "AWS", etc.
+  issueDate       DateTime?
+  expiryDate      DateTime?
+  credentialId    String?
+  credentialUrl   String?   // Link to verify
+  certificateUrl  String?   // Uploaded certificate file
+  description     String?
+  
+  isVerified      Boolean   @default(false)
+  verifiedBy      String?
+  verifiedAt      DateTime?
+  
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@index([studentId])
+  @@map("certifications")
+}
+
+// Document Model
+model Document {
+  id              String       @id @default(cuid())
+  studentId       String
+  student         Student      @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  
+  name            String
+  type            DocumentType
+  fileUrl         String
+  fileSize        Int?         // in bytes
+  mimeType        String?
+  version         Int          @default(1)
+  isActive        Boolean      @default(true)  // Latest version
+  isPrimary       Boolean      @default(false) // Primary resume for applications
+  
+  uploadedAt      DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+
+  @@index([studentId])
+  @@map("documents")
+}
+
+// College Profile
+model College {
+  id              String    @id @default(cuid())
+  userId          String    @unique
+  user            User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  // College Info
+  collegeName     String
+  slug            String?   @unique  // For mit.campusconnect.in
+  collegeCode     String?   @unique
+  university      String?
+  website         String?
+  logoUrl         String?
+  inviteCode      String?   @unique
+  
+  // Location
+  address         String?
+  city            String?
+  state           String?
+  pincode         String?
+  
+  // Placement Cell Info
+  tpoName         String?
+  tpoDesignation  String?
+  tpoEmail        String?
+  tpoPhone        String?
+  
+  // Stats
+  totalStudents   Int       @default(0)
+  
+  // Security
+  allowedDomains  String[]  @default([])
+  
+  // Settings
+  subscriptionPlan String   @default("free")
+  subscriptionEndDate DateTime?
+  
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  // Relations
+  students        Student[]
+  collegeDrives   CollegeDrive[]
+  sentInvites     CompanyInvite[]
+  referredCompanies Company[] @relation("CompanyReferral")
+  placementPolicy PlacementPolicy?
+  studentOverrides StudentPolicyOverride[]
+  attendanceRecords Attendance[]
+  mockSessions    MockSession[]
+  collegeBroadcasts CollegeBroadcast[]
+  prepResources   PrepResource[]
+  alumni          Alumni[]
+  groupChats      GroupChat[]
+
+  @@map("colleges")
+}
+
+model MockSession {
+  id          String   @id @default(cuid())
+  collegeId   String
+  college     College  @relation(fields: [collegeId], references: [id], onDelete: Cascade)
+  mentor      String
+  topic       String
+  date        String
+  time        String
+  status      String   @default("AVAILABLE") // AVAILABLE, BOOKED
+  rating      Float?   @default(5.0)
+  
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@map("mock_sessions")
+}
+
+model PrepResource {
+  id          String   @id @default(cuid())
+  collegeId   String
+  college     College  @relation(fields: [collegeId], references: [id], onDelete: Cascade)
+  
+  title       String
+  type        String   @default("VIDEO") // VIDEO, TEST, MATERIAL
+  category    String?  // DSA, OS, Aptitude, etc.
+  description String?  @db.Text
+  url         String?  // YouTube URL, Test URL, or File URL
+  
+  // Video specific
+  instructor  String?
+  thumbnail   String?
+  duration    String?
+  
+  // Test specific
+  questions   Int?
+  difficulty  String?  // Easy, Medium, Hard
+  
+  rating      Float?   @default(5.0)
+  
+  // Alumni Contribution
+  alumniId    String?
+  alumni      Alumni?  @relation(fields: [alumniId], references: [id])
+  status      String   @default("APPROVED") // APPROVED, PENDING, REJECTED
+  
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@map("prep_resources")
+}
+
+// Attendance Model for QR based tracking
+model Attendance {
+  id            String    @id @default(cuid())
+  studentId     String
+  student       Student    @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  collegeId     String
+  college       College    @relation(fields: [collegeId], references: [id], onDelete: Cascade)
+  driveId       String
+  drive         JobDrive   @relation(fields: [driveId], references: [id], onDelete: Cascade)
+  
+  checkInTime   DateTime   @default(now())
+  status        String     @default("PRESENT") // PRESENT, LATE, ABSENT
+  type          String     @default("PPT") // PPT, TEST, INTERVIEW
+  
+  verifiedBy    String?    // User ID of TPO/Volunteer who scanned
+  
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
+
+  @@index([studentId, driveId])
+  @@map("attendance")
+}
+
+// Placement Policy Model - Customizable College Rules
+model PlacementPolicy {
+  id              String    @id @default(cuid())
+  collegeId       String    @unique
+  college         College   @relation(fields: [collegeId], references: [id], onDelete: Cascade)
+  
+  // Auto Opt-Out Rules
+  autoOptOutOnPlacement     Boolean   @default(true)   // Student auto-withdrawal after placement
+  autoOptOutPackageThreshold Float?                    // If placed >= X LPA, auto opt-out
+  allowHigherPackageApply   Boolean   @default(true)   // Allow applying for higher packages after placement
+  higherPackageMinDiff      Float     @default(2.0)    // Minimum difference (LPA) to apply higher
+  
+  // Package Threshold Rules
+  dreamPackageThreshold     Float     @default(10.0)   // Dream company threshold (LPA)
+  superDreamThreshold       Float     @default(20.0)   // Super Dream threshold (LPA)
+  allowDreamAfterNormal     Boolean   @default(true)   // Allow dream company after normal placement
+  allowSuperDreamAfterDream Boolean   @default(true)   // Allow super dream after dream
+  
+  // Eligibility Rules
+  minCGPA                   Float     @default(0)      // Minimum CGPA to apply
+  minTenthPercent           Float     @default(0)      // Minimum 10th percentage
+  minTwelfthPercent         Float     @default(0)      // Minimum 12th percentage
+  maxBacklogs               Int       @default(0)      // Max active backlogs allowed
+  minAttendance             Float     @default(0)      // Minimum attendance % (if tracked)
+  
+  // Application Limits
+  maxActiveApplications     Int       @default(10)     // Max concurrent applications
+  maxOffersHoldable         Int       @default(2)      // Max offers student can hold
+  offerResponseDeadlineDays Int       @default(7)      // Days to respond to offer
+  
+  // Branch/Year Restrictions (JSON arrays of allowed values)
+  allowedDepartments        String[]                   // Empty = all allowed
+  allowedYears              Int[]                      // Empty = all allowed
+  
+  // Notification Settings
+  notifyOnNewDrive          Boolean   @default(true)
+  notifyOnEligibility       Boolean   @default(true)
+  notifyOnDeadline          Boolean   @default(true)
+  
+  // Policy Display
+  policyDocument            String?                    // URL to full policy PDF
+  customRules               String?                    // Additional custom rules text
+  isPublished               Boolean   @default(false)  // Show to students
+  
+  createdAt                 DateTime  @default(now())
+  updatedAt                 DateTime  @updatedAt
+
+  @@map("placement_policies")
+}
+
+// Student Policy Override - Manual exceptions by TPO
+model StudentPolicyOverride {
+  id              String    @id @default(cuid())
+  studentId       String
+  student         Student   @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  collegeId       String
+  college         College   @relation(fields: [collegeId], references: [id], onDelete: Cascade)
+  
+  // Override Types
+  overrideType    OverrideType
+  reason          String
+  
+  // Specific Overrides
+  allowApplyAfterPlacement  Boolean?                  // Override auto opt-out
+  customMinCGPA             Float?                    // Custom CGPA for this student
+  customMaxBacklogs         Int?                      // Custom backlog limit
+  allowSpecificDrive        String?                   // Allow specific drive ID
+  blockFromDrives           Boolean   @default(false) // Block from all drives
+  
+  // Validity
+  validFrom                 DateTime  @default(now())
+  validUntil                DateTime?                 // Null = permanent
+  isActive                  Boolean   @default(true)
+  
+  // Audit
+  createdBy                 String                    // TPO who created
+  approvedBy                String?                   // Higher authority approval if needed
+  
+  createdAt                 DateTime  @default(now())
+  updatedAt                 DateTime  @updatedAt
+
+  @@map("student_policy_overrides")
+}
+
+// Override Type Enum
+enum OverrideType {
+  ALLOW_EXTRA_APPLICATION
+  WAIVE_ELIGIBILITY
+  BLOCK_STUDENT
+  ALLOW_AFTER_PLACEMENT
+  CUSTOM_DEADLINE
+}
+
+// Company Profile
+model Company {
+  id              String    @id @default(cuid())
+  userId          String    @unique
+  user            User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  // Company Info
+  companyName     String
+  industry        String?
+  website         String?
+  logoUrl         String?
+  description     String?
+  employeeCount   String?   // "1-50", "51-200", etc.
+  
+  // HR Contact
+  hrName          String?
+  hrDesignation   String?
+  hrEmail         String?
+  hrPhone         String?
+  
+  // Location
+  headquarters    String?
+  locations       String[]
+
+  // Branding & Preferences
+  coverImageUrl   String?
+  primaryColor    String?   @default("#6366f1")
+  linkedinUrl     String?
+  youtubeUrl      String?
+  notificationPreferences Json?
+  
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  // Relations
+  drives          JobDrive[]
+  incomingInvites CompanyInvite[]
+  broadcasts      Broadcast[]
+  offerLetters    OfferLetter[]
+  referredByCollegeId String?
+  referredByCollege   College? @relation("CompanyReferral", fields: [referredByCollegeId], references: [id])
+  
+  @@map("companies")
+}
+
+// Job Drive Model
+model JobDrive {
+  id              String      @id @default(cuid())
+  companyId       String
+  company         Company     @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  
+  // Drive Info
+  title           String
+  description     String?
+  
+  // Eligibility
+  minCGPA         Float       @default(0)
+  allowedDepartments String[]
+  allowedYears    Int[]
+  maxBacklogs     Int         @default(0)
+  requiredSkills  String[]
+  
+  // Drive Details
+  driveDate       DateTime
+  lastDateToApply DateTime
+  location        String?
+  driveMode       DriveMode   @default(OFFLINE)
+  status          DriveStatus @default(DRAFT)
+  attachmentUrl   String?
+  
+  // Process
+  selectionProcess String[]   // ["Online Test", "Technical Interview", "HR Interview"]
+  
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+
+  // Relations
+  roles           JobRole[]
+  applications    Application[]
+  collegeDrives   CollegeDrive[]
+  broadcasts      Broadcast[]
+  attendanceRecords Attendance[]
+
+  // Performance indexes for 10,000+ concurrent users
+  @@index([companyId])
+  @@index([status])
+  @@index([companyId, status])
+  @@index([status, driveDate])
+  @@index([status, lastDateToApply])
+  @@index([minCGPA, maxBacklogs])
+  @@index([driveDate, lastDateToApply])
+  @@map("job_drives")
+}
+
+// Job Roles within a Drive
+model JobRole {
+  id              String    @id @default(cuid())
+  driveId         String
+  drive           JobDrive  @relation(fields: [driveId], references: [id], onDelete: Cascade)
+  
+  title           String
+  description     String?
+  package         Float     // in LPA
+  jobType         JobType   @default(FULL_TIME)
+  openings        Int       @default(1)
+  
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  // Relations
+  applications    Application[]
+
+  @@index([driveId])
+  @@map("job_roles")
+}
+
+// College-Drive Mapping (which colleges are invited to which drives)
+model CollegeDrive {
+  id              String    @id @default(cuid())
+  collegeId       String
+  college         College   @relation(fields: [collegeId], references: [id], onDelete: Cascade)
+  driveId         String
+  drive           JobDrive  @relation(fields: [driveId], references: [id], onDelete: Cascade)
+  
+  isApproved      Boolean   @default(false)
+  invitedAt       DateTime  @default(now())
+  approvedAt      DateTime?
+
+  @@unique([collegeId, driveId])
+  @@index([driveId])
+  @@map("college_drives")
+}
+
+// Application Model
+model Application {
+  id              String            @id @default(cuid())
+  studentId       String
+  student         Student           @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  driveId         String
+  drive           JobDrive          @relation(fields: [driveId], references: [id], onDelete: Cascade)
+  roleId          String
+  role            JobRole           @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  
+  status          ApplicationStatus @default(APPLIED)
+  interviewSlot   DateTime?
+  feedback        String?
+  
+  // Resume snapshot at application time
+  resumeUrl       String?
+  
+  appliedAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+
+  // Relations
+  offerLetter     OfferLetter?
+
+  // Performance indexes for 10,000+ concurrent users
+  @@unique([studentId, driveId, roleId])
+  @@index([driveId, status])
+  @@index([studentId])
+  @@index([status])
+  @@index([studentId, status, appliedAt])
+  @@index([status, appliedAt])
+  @@index([studentId, appliedAt])
+  @@map("applications")
+}
+
+// Notification Model
+model Notification {
+  id              String           @id @default(cuid())
+  userId          String
+  user            User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  title           String
+  message         String
+  type            NotificationType @default(INFO)
+  link            String?
+  metadata        Json?            @default("{}")
+  isRead          Boolean          @default(false)
+  
+  createdAt       DateTime         @default(now())
+
+  // Performance indexes for 10,000+ concurrent users
+  @@index([userId, isRead])
+  @@index([userId, createdAt])
+  @@index([isRead, createdAt])
+  @@index([type, createdAt])
+  @@map("notifications")
+}
+
+// Company Invite Model (College -> Company)
+model CompanyInvite {
+  id              String           @id @default(cuid())
+  
+  companyId       String
+  company         Company          @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  
+  collegeId       String
+  college         College          @relation(fields: [collegeId], references: [id], onDelete: Cascade)
+  
+  status          String           @default("PENDING") // PENDING, ACCEPTED, REJECTED
+  
+  message         String?
+  
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+
+  @@unique([companyId, collegeId])
+  @@map("company_invites")
+}
+
+// External Application Model (Off-campus)
+model ExternalApplication {
+  id              String            @id @default(cuid())
+  studentId       String
+  student         Student           @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  
+  companyName     String
+  roleTitle       String
+  location        String?
+  jobUrl          String?
+  source          String?           // LinkedIn, Referral, Company Site
+  
+  status          ApplicationStatus @default(APPLIED)
+  appliedAt       DateTime          @default(now())
+  
+  notes           String?
+  
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+
+  @@index([studentId])
+  @@map("external_applications")
+}
+
+// Payment Model
+model Payment {
+  id          String   @id @default(cuid())
+  amount      Float
+  currency    String   @default("INR")
+  status      String   // PENDING, COMPLETED, FAILED
+  orderId     String   // Razorpay Order ID
+  paymentId   String?  // Razorpay Payment ID
+  signature   String?
+  userId      String
+  user        User     @relation(fields: [userId], references: [id])
+  purpose     String   // "SUBSCRIPTION", etc.
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@map("payments")
+}
+
+// Dispute Model
+model Dispute {
+  id          String   @id @default(cuid())
+  title       String
+  description String
+  status      String   @default("OPEN") // OPEN, RESOLVED, REJECTED
+  raisedBy    String
+  user        User     @relation(fields: [raisedBy], references: [id])
+  resolution  String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@map("disputes")
+}
+
+// Message Model for Chat
+model Message {
+  id          String   @id @default(cuid())
+  senderId    String
+  sender      User     @relation("SentMessages", fields: [senderId], references: [id], onDelete: Cascade)
+  receiverId  String
+  receiver    User     @relation("ReceivedMessages", fields: [receiverId], references: [id], onDelete: Cascade)
+  content     String
+  isRead      Boolean  @default(false)
+  createdAt   DateTime @default(now())
+
+  @@index([senderId, receiverId])
+  @@index([receiverId, isRead])
+  @@index([createdAt])
+  @@map("messages")
+}
+
+// Broadcast Model for bulk messages to applicants
+model Broadcast {
+  id              String      @id @default(cuid())
+  companyId       String
+  company         Company     @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  driveId         String?
+  drive           JobDrive?   @relation(fields: [driveId], references: [id], onDelete: Cascade)
+  title           String
+  content         String
+  targetStatus    ApplicationStatus?
+  createdAt       DateTime    @default(now())
+
+  @@map("broadcasts")
+}
+
+// Offer Letter Status Enum
+enum OfferLetterStatus {
+  PENDING
+  ACCEPTED
+  DECLINED
+  EXPIRED
+  REVOKED
+}
+
+// College Broadcast Model - TPO sends bulk notifications to students
+model CollegeBroadcast {
+  id              String    @id @default(cuid())
+  collegeId       String
+  college         College   @relation(fields: [collegeId], references: [id], onDelete: Cascade)
+  
+  title           String
+  content         String    @db.Text
+  priority        String    @default("NORMAL") // LOW, NORMAL, HIGH, URGENT
+  
+  // Targeting Filters
+  targetDepartments String[]              // Empty = all departments
+  targetYears       Int[]                 // Empty = all years
+  targetPlacedOnly  Boolean  @default(false) // Only placed students
+  targetUnplacedOnly Boolean @default(false) // Only unplaced students
+  
+  // Stats
+  sentCount       Int       @default(0)
+  
+  createdAt       DateTime  @default(now())
+
+  @@index([collegeId])
+  @@map("college_broadcasts")
+}
+
+// Offer Letter Model - Company sends, Student accepts/declines
+model OfferLetter {
+  id                String            @id @default(cuid())
+  applicationId     String
+  application       Application       @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  companyId         String
+  company           Company           @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  studentId         String
+  student           Student           @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  
+  // Offer Details
+  roleTitle         String
+  packageLPA        Float
+  joiningDate       DateTime?
+  location          String?
+  offerLetterUrl    String?           // Uploaded offer letter PDF
+  additionalTerms   String?           @db.Text
+  
+  // Status
+  status            OfferLetterStatus @default(PENDING)
+  responseDeadline  DateTime?         // Deadline to accept/decline
+  
+  // Student Response
+  acceptedAt        DateTime?
+  declinedAt        DateTime?
+  declineReason     String?
+  digitalSignature  String?           // Student's digital acceptance
+  
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt
+
+  @@unique([applicationId])
+  @@index([studentId])
+  @@index([companyId])
+  @@map("offer_letters")
+}
+
+// Contact Submission Model for Contact Form
+model ContactSubmission {
+  id          String   @id @default(cuid())
+  name        String
+  email       String
+  phone       String?
+  type        String?  // student, college, company, other
+  subject     String
+  message     String   @db.Text
+  status      String   @default("PENDING") // PENDING, RESPONDED, CLOSED
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@map("contact_submissions")
+}
+
+// Alumni Model
+model Alumni {
+  id              String    @id @default(cuid())
+  userId          String    @unique
+  user            User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  collegeId       String
+  college         College   @relation(fields: [collegeId], references: [id], onDelete: Cascade)
+  
+  // Professional Info
+  company         String?
+  designation     String?
+  batchYear       Int
+  department      String?
+  linkedinUrl     String?
+  currentCity     String?
+  bio             String?
+  
+  prepResources   PrepResource[]
+  
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@index([collegeId])
+  @@map("alumni")
+}
+
+// Group Chat for All Chat feature
+model GroupChat {
+  id          String         @id @default(cuid())
+  collegeId   String
+  college     College        @relation(fields: [collegeId], references: [id], onDelete: Cascade)
+  name        String         @default("All Chat")
+  type        String         @default("ALL_CHAT") // ALL_CHAT = students + alumni
+  createdAt   DateTime       @default(now())
+  messages    GroupMessage[]
+
+  @@unique([collegeId, type])
+  @@map("group_chats")
+}
+
+model GroupMessage {
+  id          String    @id @default(cuid())
+  groupChatId String
+  groupChat   GroupChat @relation(fields: [groupChatId], references: [id], onDelete: Cascade)
+  senderId    String
+  sender      User      @relation(fields: [senderId], references: [id], onDelete: Cascade)
+  content     String
+  createdAt   DateTime  @default(now())
+
+  @@index([groupChatId, createdAt])
+  @@map("group_messages")
+}
+
+// PWA Push Notification Subscriptions
+model PushSubscription {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  endpoint  String   @unique
+  p256dh    String
+  auth      String
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+  @@map("push_subscriptions")
+}
+

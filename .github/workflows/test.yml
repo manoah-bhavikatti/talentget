@@ -1,0 +1,70 @@
+name: Automated Testing Suite
+
+on:
+  push:
+    branches: [ "main" ]
+  pull_request:
+    branches: [ "main" ]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:15
+        env:
+          POSTGRES_USER: root
+          POSTGRES_PASSWORD: rootpassword
+          POSTGRES_DB: campus_connect_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    steps:
+    - uses: actions/checkout@v3
+
+    - name: Use Node.js 20.x
+      uses: actions/setup-node@v3
+      with:
+        node-version: 20
+        cache: 'npm'
+
+    - name: Install Root Dependencies
+      run: npm ci
+
+    - name: Install Server Dependencies
+      run: cd server && npm ci
+
+    - name: Install Playwright Browsers
+      run: npx playwright install --with-deps chromium
+
+    - name: Setup Prisma test DB
+      run: |
+        cd server
+        npm run db:push
+        npm run db:seed
+      env:
+        DATABASE_URL: "postgresql://root:rootpassword@localhost:5432/campus_connect_test?schema=public"
+
+    - name: Run Unit Tests (Vitest)
+      run: npm run test:unit
+      env:
+        DATABASE_URL: "postgresql://root:rootpassword@localhost:5432/campus_connect_test?schema=public"
+
+    - name: Run E2E Tests (Playwright)
+      run: npm run test:e2e
+      env:
+        DATABASE_URL: "postgresql://root:rootpassword@localhost:5432/campus_connect_test?schema=public"
+
+    - name: Upload Playwright Traces
+      if: always()
+      uses: actions/upload-artifact@v3
+      with:
+        name: playwright-report
+        path: playwright-report/
+        retention-days: 7
